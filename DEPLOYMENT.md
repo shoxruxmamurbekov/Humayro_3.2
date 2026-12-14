@@ -1,151 +1,105 @@
-# Humayro 3.3 — Ishga tushirish va Deploy qo'llanmasi (Deployment Guide)
+# Violet Sun 3.2 — Ishga tushirish va Deploy qo'llanmasi
 
-Ushbu hujjat **Humayro 3.3 Global News Intelligence** platformasini turli xil ochiq va professional muhitlarga (Netlify, Vercel, Docker, Cloud Run, VPS/PM2, GitHub Pages) muvaffaqiyatli deploy qilish bo'yicha to'liq qo'llanmadir.
+Ushbu qo'llanma repositorydagi amaldagi Express API, Netlify Functions va Docker konfiguratsiyasiga moslashtirilgan.
 
----
+## 1. Talab qilinadigan muhit o'zgaruvchilari
 
-## 1. Talab qilinadigan Muhit O'zgaruvchilari (Environment Variables)
-
-Loyihani har qanday platformaga deploy qilishdan oldin quyidagi o'zgaruvchilarni hosting panelida (Environment Variables) sozlang:
-
-| O'zgaruvchi | Majburiyligi | Tavsif |
+| O'zgaruvchi | Talab | Vazifasi |
 |---|---|---|
-| `GEMINI_API_KEY` | Tavsiya etiladi | Google Gemini AI tahlillari va xabarlar sintezi uchun kalit |
-| `ADMIN_SECRET` | **Majburiy** | Admin metrikalar va boshqaruv xavfsizlik tokeni (masalan: `x7F8k9P2wQ...`) |
-| `NODE_ENV` | Avtomatik | `production` qilib belgilanadi |
-| `PORT` | Ixtiyoriy | Server porti (standart: `3000` yoki hosting tomonidan belgilanadi) |
-| `YOUTUBE_API_KEY` | Ixtiyoriy | Mintaqaviy video yangiliklar integratsiyasi uchun |
-| `AI_PROVIDER` | Ixtiyoriy | Birlamchi AI provayderi (`gemini`, `groq`, `openrouter`) |
+| `ADMIN_SECRET` | **Majburiy** | Admin API'ni himoyalaydi. Kuchli, tasodifiy qiymat ishlating. |
+| `GEMINI_API_KEY` | AI uchun kerak | Gemini orqali AI tahlillarini bajaradi. |
+| `GROQ_API_KEY` | Ixtiyoriy | Groq provayderi uchun. |
+| `OPENROUTER_API_KEY` | Ixtiyoriy | OpenRouter provayderi uchun. |
+| `AI_SETTINGS_ENCRYPTION_KEY` | Admin UI orqali kalit saqlash uchun majburiy | Admin panelida kiritilgan AI kalitlarini AES-256-GCM bilan shifrlaydi. Kamida 32 belgili tasodifiy qiymat bo'lishi kerak. |
+| `AI_PROVIDER` | Ixtiyoriy | Asosiy provayder: `gemini`, `groq` yoki `openrouter`. |
+| `FALLBACK_AI_PROVIDER` | Ixtiyoriy | Zaxira provayder yoki `rss-fallback`. |
+| `YOUTUBE_API_KEY` | Ixtiyoriy | Mintaqaviy video qidiruvi uchun. |
+| `PORT` | Ixtiyoriy | Express server porti; standart qiymat `3000`. |
 
----
+Kalitlarni GitHub'ga yoki frontend kodiga joylamang. `ADMIN_SECRET` va `AI_SETTINGS_ENCRYPTION_KEY` qiymatlarini bir-biridan farqli, maxfiy qiymatlar qiling. Shifrlash kalitini almashtirish avval saqlangan AI provayder kalitlarini o'qib bo'lmasligiga olib kelishi mumkin.
 
-## 2. Deploy Variantlari
-
-### Variant A: Netlify (Tavsiya etiladi — Serverless Full-Stack)
-Loyihada tayyor `netlify.toml` va `netlify/functions/api.ts` mavjud:
-1. GitHub repozitoriyangizni Netlify bilan ulang.
-2. Netlify quyidagi sozlamalarni avtomatik taniydi:
-   - **Build command**: `npm run build`
-   - **Publish directory**: `dist`
-   - **Functions directory**: `netlify/functions`
-3. Netlify panelida `Site configuration > Environment variables` bo'limiga `GEMINI_API_KEY` va `ADMIN_SECRET` ni kiriting.
-4. **Deploy Site** tugmasini bosing.
-
----
-
-### Variant B: Docker & Cloud Run / Railway / Render
-Loyihada ko'p bosqichli (multi-stage) yengil `Dockerfile` va `docker-compose.yml` mavjud.
-
-#### Docker bilan ishga tushirish:
+Namuna:
 ```bash
-# Image yaratish
-docker build -t humayro:latest .
-
-# Konteynerni ishga tushirish
-docker run -d -p 3000:3000 \
-  -e NODE_ENV=production \
-  -e ADMIN_SECRET="sizning-maxfiy-tokeningiz" \
-  -e GEMINI_API_KEY="sizning-gemini-kalitingiz" \
-  humayro:latest
+cp .env.example .env
+openssl rand -hex 32
 ```
 
-#### Docker Compose orqali:
+Olingan tasodifiy qiymatni `.env` ichidagi `AI_SETTINGS_ENCRYPTION_KEY` uchun ishlating va `ADMIN_SECRET` ni ham alohida kuchli qiymat bilan to'ldiring.
+
+## 2. Netlify — tavsiya etilgan full-stack deploy
+
+Repositoryda `netlify.toml` va `netlify/functions/api.ts` mavjud.
+
+1. GitHub repositoryni Netlify'ga ulang.
+2. Build sozlamalari:
+   - Build command: `npm run build`
+   - Publish directory: `dist`
+   - Functions directory: `netlify/functions`
+   - Node.js: 22
+3. Netlify Site configuration → Environment variables bo'limida kamida `ADMIN_SECRET` ni kiriting.
+4. AI funksiyalari uchun kerakli provider kalitini, Admin AI Provider Manager'da kalit saqlash rejalashtirilsa `AI_SETTINGS_ENCRYPTION_KEY` ni ham kiriting.
+5. Deploy qiling.
+
+`netlify.toml` dagi redirect `/api/*` so'rovlarini serverless API funksiyasiga yo'naltiradi. Health endpoint: `/api/health`.
+
+## 3. Docker
+
+Dockerfile va Compose konfiguratsiyasi mavjud. Avval `.env` faylida majburiy maxfiy qiymatlarni belgilang:
+
+```env
+ADMIN_SECRET=your-long-random-admin-secret
+AI_SETTINGS_ENCRYPTION_KEY=your-separate-32-character-or-longer-secret
+GEMINI_API_KEY=your-gemini-api-key
+```
+
+So'ng:
 ```bash
+docker compose build
 docker compose up -d
+docker compose ps
 ```
 
-#### Google Cloud Run:
+Holatni tekshirish:
 ```bash
-gcloud run deploy humayro-intelligence \
-  --source . \
-  --platform managed \
-  --region asia-east1 \
-  --allow-unauthenticated \
-  --set-env-vars "NODE_ENV=production,ADMIN_SECRET=sizning-tokeningiz"
+curl http://localhost:3000/api/health
 ```
 
----
+Compose konfiguratsiyasi `ADMIN_SECRET` berilmasa ishga tushishni to'xtatadi. Zaif yoki hammaga ma'lum standart admin paroli ishlatilmaydi.
 
-### Variant C: Vercel (Frontend & SPA)
-Loyihada maxsus `vercel.json` sozlangan:
-1. Vercel dashboardiga kiring va loyihani import qiling.
-2. **Framework Preset**: Vite
-3. **Build Command**: `npm run build`
-4. **Output Directory**: `dist`
-5. Environment Variables bo'limida `GEMINI_API_KEY` va `ADMIN_SECRET` ni qo'shing va **Deploy** tugmasini bosing.
+## 4. Lokal ishga tushirish
 
----
+Talab: Node.js 22.18 yoki undan yangi versiya.
 
-### Variant D: Linux VPS (Ubuntu, Debian + PM2 + Nginx)
-Agar o'z shaxsiy serveringizga deploy qilmoqchi bo'lsangiz:
+```bash
+npm ci
+cp .env.example .env
+# .env ichidagi majburiy qiymatlarni to'ldiring
+npm run dev
+```
 
-1. Repozitoriyni klonlang va kiring:
-   ```bash
-   git clone <repo-url> /var/www/humayro
-   cd /var/www/humayro
-   ```
+Production build va server:
+```bash
+npm run lint
+npm test
+npm run build
+npm start
+```
 
-2. Paketlarni o'rnating va build qiling:
-   ```bash
-   npm ci
-   npm run build
-   ```
+## 5. API health va monitoring
 
-3. `.env` faylini yarating:
-   ```bash
-   cp .env.example .env
-   nano .env
-   ```
+- `GET /api/health` — server yoki Netlify Function holati.
+- `GET /api/news/feed` — yangiliklar oqimi.
+- `GET /api/user/quota` — foydalanuvchi kvotasi.
+- `GET /api/admin/metrics` — admin token talab qiladi.
+- Admin endpointlariga token faqat `x-admin-token` HTTP header orqali yuboriladi; URL query parametrida yubormang.
 
-4. PM2 orqali fon rejimida ishga tushiring:
-   ```bash
-   npm install -g pm2
-   pm2 start "npm start" --name humayro
-   pm2 save
-   pm2 startup
-   ```
+## 6. Deploy oldidan tekshiruv
 
-5. Nginx konfiguratsiyasi (`/etc/nginx/sites-available/humayro`):
-   ```nginx
-   server {
-       listen 80;
-       server_name sizning-domeningiz.uz;
+```bash
+npm ci
+npm run lint
+npm test
+npm run build
+```
 
-       location / {
-           proxy_pass http://localhost:3000;
-           proxy_http_version 1.1;
-           proxy_set_header Upgrade $http_upgrade;
-           proxy_set_header Connection 'upgrade';
-           proxy_set_header Host $host;
-           proxy_set_header X-Real-IP $remote_addr;
-           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-           proxy_set_header X-Forwarded-Proto $scheme;
-           proxy_cache_bypass $http_upgrade;
-       }
-   }
-   ```
-
-6. SSL sertifikatini (HTTPS) o'rnatish:
-   ```bash
-   sudo certbot --nginx -d sizning-domeningiz.uz
-   ```
-
----
-
-### Variant E: GitHub Pages (Faqat statik versiya)
-Loyiha `.github/workflows/deploy.yml` orqali GitHub Pages'ga avtomatik deploy bo'lishi mumkin:
-1. Repozitoriy sozlamalariga kiring (`Settings > Pages`).
-2. **Build and deployment > Source**: `GitHub Actions` qilib tanlang.
-3. `main` tarmog'iga har bir `git push` qilganingizda, sayt avtomatik yangilanadi.
-
----
-
-## 3. Ishga tushirishdan oldingi tekshiruvlar (Checklist)
-
-- [x] `npm run build` muvaffaqiyatli o'tadi (barcha resurslar `dist/` jildiga yig'iladi)
-- [x] `npm run lint` 0 ta xato bilan yakunlanadi
-- [x] `npm test` barcha 19 ta integratsion testdan o'tadi
-- [x] `robots.txt` va `sitemap.xml` qidiruv tizimlari uchun tayyorlangan
-- [x] Xavfsizlik sarlavhalari (CSP, nosniff, frame-options) sozlangan
-- [x] Dockerfile va Graceful shutdown (`SIGTERM`/`SIGINT`) qo'shilgan
-- [x] `/api/health` monitoring va salomatlik tekshiruvi mavjud
+GitHub Actions ham PR ochilganda shu tekshiruvlarni bajaradi. CI muvaffaqiyati deploy qilingan saytning tashqi API kalitlari va hosting sozlamalari to'g'ri ekanini o'z-o'zidan tasdiqlamaydi; deploydan keyin `/api/health` va asosiy API endpointlarini alohida tekshiring.

@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Multi-stage production Dockerfile for Humayro 3.3
+# Multi-stage production Dockerfile for Violet Sun 3.2
 # Works out of the box with Docker, Google Cloud Run, Railway, Render, VPS
 # -----------------------------------------------------------------------------
 
