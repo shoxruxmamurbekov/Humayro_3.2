@@ -47,7 +47,7 @@ const getLang = (raw: unknown): SupportedLanguage => {
   return ALL_SUPPORTED_LANGUAGES.includes(value as SupportedLanguage) ? value as SupportedLanguage : 'uz';
 };
 
-app.get('/health', (_req, res) => res.json({ status: 'ok', product: 'Humayro_3.2', uptime: 0 }));
+app.get('/health', (_req, res) => res.json({ status: 'ok', product: 'Violet Sun 3.2', uptime: 0 }));
 
 app.get('/user/quota', async (req, res) => {
   const quota = await getQuotaStatus(req);
