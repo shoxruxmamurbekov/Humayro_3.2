@@ -202,7 +202,7 @@ export default function App() {
       title: activeArticleData.title,
       description: activeArticleData.dek,
       url: window.location.href,
-      source: activeArticleData.sources?.[0]?.name || 'Humayro AI',
+      source: activeArticleData.sources?.[0]?.name || 'Violet Sun AI',
       publishedAt: activeArticleData.publishedAt || new Date().toISOString(),
       category: activeArticleData.region
     };
