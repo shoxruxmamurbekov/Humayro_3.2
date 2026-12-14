@@ -305,7 +305,7 @@ app.post('/api/admin/ai-settings/test', async (req, res) => {
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
-    product: 'Violet Sun_3.3',
+    product: 'Violet Sun 3.2',
     uptime: Math.floor((Date.now() - startTime) / 1000)
   });
 });
